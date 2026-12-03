@@ -1,0 +1,13 @@
+node_modules/
+out/
+dist/
+*.log
+.DS_Store
+.vite/
+resources/flatc/**/flatc
+resources/flatc/**/flatc.exe
+
+# local planning notes
+PLAN.md
+DESIGN.md
+DESIGN_CLAUDE.md
