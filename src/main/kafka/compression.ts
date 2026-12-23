@@ -1,8 +1,12 @@
 import kafkajs from 'kafkajs'
 import SnappyCodec from 'kafkajs-snappy'
 import lz4js from 'lz4js'
+import { promisify } from 'node:util'
+import { zstdCompress as zstdCompressCb, zstdDecompress as zstdDecompressCb } from 'node:zlib'
 import { logger } from '../util/log'
 
+const zstdCompress = promisify(zstdCompressCb)
+const zstdDecompress = promisify(zstdDecompressCb)
 const log = logger('compression')
 const { CompressionCodecs, CompressionTypes } = kafkajs
 
@@ -15,8 +19,7 @@ const { CompressionCodecs, CompressionTypes } = kafkajs
  * Both codecs here are pure JavaScript on purpose: a native addon would drag
  * node-gyp and per-platform rebuilds into packaging.
  *
- * zstd is deliberately absent; the pure-JS options are WASM-sized and it is far
- * rarer in the wild. It still surfaces as a clear error rather than bad data.
+ * zstd uses Node's built-in zlib implementation (no extra dependency).
  */
 export function registerCompressionCodecs(): void {
   // kafkajs expects a *factory* that returns the codec. `kafkajs-snappy`
@@ -30,5 +33,10 @@ export function registerCompressionCodecs(): void {
     decompress: (buffer: Buffer) => Promise.resolve(Buffer.from(lz4js.decompress(buffer)))
   })
 
-  log.info('Registered snappy and lz4 compression codecs')
+  CompressionCodecs[CompressionTypes.ZSTD] = () => ({
+    compress: (encoder: { buffer: Buffer }) => zstdCompress(encoder.buffer),
+    decompress: (buffer: Buffer) => zstdDecompress(buffer)
+  })
+
+  log.info('Registered snappy, lz4 and zstd compression codecs')
 }
